@@ -2,6 +2,7 @@
 // Variables: SUPABASE_URL y SUPABASE_CLAVE (publicable). Sin ellas sale la página original y el panel en modo de prueba.
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { parseHTML } from 'linkedom';
 import { aplicar } from '../panel/aplicar.js';
 
@@ -54,4 +55,4 @@ async function principal() {
   await cp(new URL('node_modules/@supabase/supabase-js/dist/umd/supabase.js', raiz), new URL('panel/supabase.js', dist));
   console.log('Sitio generado en dist/');
 }
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) await principal();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await principal();

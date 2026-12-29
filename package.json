@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node --env-file=supabase/publico.env herramientas/construir.mjs",
+    "local": "npm run build && node herramientas/local.mjs",
     "test": "node --test pruebas/*.test.mjs"
   },
   "dependencies": {

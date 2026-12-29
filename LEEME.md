@@ -7,6 +7,10 @@
 
 `npm run build` genera el sitio. `npm test` corre las pruebas (necesitan Chrome; se indica con `CHROME=/ruta`).
 
+## Abrirlo en la computadora
+
+Con Node.js 22 o más nuevo: en Windows, doble clic en `abrir-panel.bat`; en otros sistemas, `npm install` y `npm run local`. Usa el proyecto real de Supabase. Lo publicado se ve en la página local al cerrar y volver a abrir.
+
 ## Activar las cuentas
 
 1. Crear un proyecto de Supabase y aplicar la migración.
