@@ -33,7 +33,7 @@ const CLASES_NUEVAS = FONDOS.map(f => f.clase);
 
 // Estilos de los apartados agregados. Solo se incluyen en la página cuando hay alguno.
 export const CSS_NUEVOS = `.x-cabeza{max-width:900px;margin-bottom:clamp(28px,3.5vw,48px)}.x-cabeza .lead,.x-nuevo .lead{max-width:60ch}
-.x-nuevo:not(.light,.pink){color:var(--ink)}.x-nuevo:not(.light,.pink) :is(summary,.keys li,.keys b){color:inherit}.x-nuevo .talk{color:var(--ink)}
+.x-nuevo:not(.light,.pink){color:var(--ink)}.x-nuevo:not(.light,.pink) :is(summary,.keys li,.keys b){color:inherit}.x-nuevo .talk{color:var(--ink)}.x-nuevo .ph img{position:absolute;inset:0}
 .x-acento{background:var(--red);color:#fff!important}.x-acento :is(.lead,p,span,figcaption){color:rgba(255,255,255,.92)}.x-acento .talk p{color:var(--mute)}.x-acento .btn{background:#fff;color:#111}.x-acento :is(em,summary::after,.step i){color:#fff;border-color:#fff}
 .x-nuevo :is(details,.keys,.keys li){border-color:color-mix(in srgb,currentColor 18%,transparent)}.x-nuevo:not(.light,.pink) .gal figcaption{color:inherit}
 .x-mosaico{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.x-foto{grid-area:span 2/span 2;border-radius:24px;overflow:hidden;min-height:340px;position:relative}.x-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
