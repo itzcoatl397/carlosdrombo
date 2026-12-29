@@ -353,6 +353,7 @@ textarea{min-height:96px;resize:vertical}
 form .btn{width:100%}
 .note a{color:var(--dark)}
 .note{font-size:13px;color:var(--soft);margin:0}
+.ok.error{background:#FDECEF;color:#8E0F26}
 .ok{grid-column:1/-1;background:#ECF8F0;border-radius:14px;padding:14px;font-weight:600;color:#14532D;margin:0}
 .mini{width:120px;height:120px;border-radius:50%;overflow:hidden;margin-bottom:26px;border:3px solid var(--red)}
 .mini img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
@@ -571,18 +572,20 @@ footer a:hover{color:#fff}
    </div>
    <p style="color:#CFCAC4">¿Prefieres escribir directo? WhatsApp <a href="https://wa.me/525528482371?text=EVENTO" style="white-space:nowrap;color:#fff">+52 55 2848 2371</a> · <span style="white-space:nowrap">info@carlosdrombo.com</span></p>
   </div>
-  <form id="f" novalidate>
+  <form id="f" name="contacto" method="POST" data-netlify="true" netlify-honeypot="sitio-web" novalidate>
+   <input type="hidden" name="form-name" value="contacto">
+   <p hidden><label>No llenes este campo<input name="sitio-web" tabindex="-1" autocomplete="off"></label></p>
    <h3>Solicita disponibilidad</h3>
-   <label class="f">Nombre<input id="f-nombre" autocomplete="name" required></label>
-   <label class="f">Empresa u organización<input id="f-empresa" autocomplete="organization" required></label>
-   <label class="f">Correo<input id="f-correo" type="email" autocomplete="email" required></label>
-   <label class="f">WhatsApp<input id="f-whatsapp" type="tel" autocomplete="tel" required></label>
-   <label class="f">Fecha del evento<input id="f-fecha" type="month"></label>
-   <label class="f">Ciudad<input id="f-ciudad" autocomplete="address-level2"></label>
-   <label class="f">Asistentes<select id="f-asistentes"><option>Menos de 50</option><option>50 a 200</option><option selected>200 a 500</option><option>Más de 500</option></select></label>
-   <label class="f">Tipo de evento<select id="f-tipo"><option>Convención o congreso</option><option>Arranque de año</option><option>Reunión de liderazgo</option><option>Capacitación in-company</option><option>Consultoría de IA</option><option>Taller de IA</option></select></label>
-   <label class="f full">¿Cómo conociste a Carlos?<select id="f-origen"><option value="">Selecciona una opción</option><option>Recomendación</option><option>Lo vi en un evento</option><option>Google u otro buscador</option><option>Asistente de IA (ChatGPT, Gemini, Claude u otro)</option><option>LinkedIn, Instagram o X</option><option>Otro</option></select></label>
-   <label class="f full">¿Qué te gustaría lograr con tu equipo?<textarea id="f-meta"></textarea></label>
+   <label class="f">Nombre<input id="f-nombre" name="nombre" autocomplete="name" required></label>
+   <label class="f">Empresa u organización<input id="f-empresa" name="empresa" autocomplete="organization" required></label>
+   <label class="f">Correo<input id="f-correo" name="correo" type="email" autocomplete="email" required></label>
+   <label class="f">WhatsApp<input id="f-whatsapp" name="whatsapp" type="tel" autocomplete="tel" required></label>
+   <label class="f">Fecha del evento<input id="f-fecha" name="fecha" type="month"></label>
+   <label class="f">Ciudad<input id="f-ciudad" name="ciudad" autocomplete="address-level2"></label>
+   <label class="f">Asistentes<select id="f-asistentes" name="asistentes"><option>Menos de 50</option><option>50 a 200</option><option selected>200 a 500</option><option>Más de 500</option></select></label>
+   <label class="f">Tipo de evento<select id="f-tipo" name="tipo"><option>Convención o congreso</option><option>Arranque de año</option><option>Reunión de liderazgo</option><option>Capacitación in-company</option><option>Consultoría de IA</option><option>Taller de IA</option></select></label>
+   <label class="f full">¿Cómo conociste a Carlos?<select id="f-origen" name="origen"><option value="">Selecciona una opción</option><option>Recomendación</option><option>Lo vi en un evento</option><option>Google u otro buscador</option><option>Asistente de IA (ChatGPT, Gemini, Claude u otro)</option><option>LinkedIn, Instagram o X</option><option>Otro</option></select></label>
+   <label class="f full">¿Qué te gustaría lograr con tu equipo?<textarea id="f-meta" name="meta"></textarea></label>
    <button class="btn b-red full arrow" type="submit">Enviar solicitud</button>
    <p class="note full">Tus datos solo se usan para responderte. Consulta el <a href="aviso-de-privacidad.html">aviso de privacidad</a>.</p>
   </form>
@@ -618,12 +621,20 @@ const upd=()=>{const n=$('qs').querySelectorAll('input:checked').length;[...$('m
 $('qs').addEventListener('change',upd);upd();
 
 const f=$('f');
-f.addEventListener('submit',e=>{e.preventDefault();
+f.addEventListener('submit',async e=>{e.preventDefault();
  const bad=[...f.querySelectorAll('[required]')].filter(i=>!i.value.trim()||(i.type==='email'&&!/^\S+@\S+\.\S+$/.test(i.value)));
  f.querySelectorAll('input').forEach(i=>i.style.borderColor='');
  if(bad.length){bad.forEach(i=>i.style.borderColor='#E11D3F');bad[0].focus();return}
  let ok=f.querySelector('.ok');if(!ok){ok=document.createElement('p');ok.className='ok';f.appendChild(ok)}
- ok.textContent='Gracias. Recibirás la propuesta en '+$('f-correo').value+'. Vista de demostración: este formulario todavía no envía datos.'});
+ const btn=f.querySelector('button[type=submit]');btn.disabled=true;ok.className='ok';ok.setAttribute('role','status');ok.textContent='Enviando…';
+ try{
+  const res=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()});
+  if(!res.ok)throw new Error(res.status);
+  ok.textContent='Gracias. Recibirás la propuesta en '+$('f-correo').value+'.';f.reset();
+ }catch{
+  ok.className='ok error';ok.innerHTML='No se pudo enviar tu solicitud. Inténtalo de nuevo o escribe por <a href="https://wa.me/525528482371?text=EVENTO">WhatsApp</a>.';
+ }
+ btn.disabled=false});
 }
 </script>
 </body>
