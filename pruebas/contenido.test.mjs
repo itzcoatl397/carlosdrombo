@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parseHTML } from 'linkedom';
 import { generar } from '../herramientas/construir.mjs';
+import { leerTexto } from '../panel/disenos.js';
 import { crear } from './falso-supabase.mjs';
 
 const base = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -19,7 +20,7 @@ test('aplica textos, colores, orden, ocultos y apartados nuevos', async () => {
   assert.match(d.querySelector('#tema-editado').textContent, /--red:#0055AA/);
   assert.equal(d.getElementById('metodo'), null);
   assert.ok(d.getElementById('galeria').hasAttribute('hidden'), 'la galería se conserva oculta porque el código de la página la usa');
-  assert.equal(d.getElementById('n-1').className, 'band light');
+  assert.equal(d.getElementById('n-1').className, 'band light x-nuevo');
 });
 test('el formulario siempre sale de la página original', async () => {
   const d = await ver({ apartados: { contratar: { html: '<h2>Otro</h2><form id="f"><p>viejo</p></form>' } } });
@@ -61,4 +62,11 @@ test('permisos: solo los correos autorizados y confirmados pueden leer, guardar,
   assert.deepEqual((await como(null, 'select public.contenido_publicado() c'))[0].c, { v: 1 });
   assert.equal((await como(carlos, 'select * from public.versiones')).length, 1);
   await como(carlos, "insert into storage.objects (bucket_id,name) values ('imagenes','a.jpg')");
+});
+
+test('acomoda el texto pegado en título, párrafos y puntos', () => {
+  assert.deepEqual(leerTexto('Mi título\n\nUn párrafo con hora 10:30 incluida.\n- Uno: detalle\n2) Dos\n¿Pregunta?\nRespuesta: larga'), {
+    titulo: 'Mi título', intro: ['Un párrafo con hora 10:30 incluida.'],
+    puntos: [{ t: 'Uno', d: 'detalle' }, { t: 'Dos', d: '' }, { t: '¿Pregunta?', d: 'Respuesta: larga' }] });
+  assert.deepEqual(leerTexto(''), { titulo: '', intro: [], puntos: [] });
 });

@@ -28,7 +28,23 @@ export const NOMBRES = {
 
 // Piezas con código propio: siempre salen de la página base, aunque el apartado esté editado.
 export const FIJOS = 'form, #qs, #meter, #verdict, .gal-nav';
-const CLASES_NUEVAS = ['band', 'band light', 'band pink'];
+export const FONDOS = [{ clase: 'band', nombre: 'Oscuro', color: 'bg' }, { clase: 'band light', nombre: 'Claro', color: 'paper' }, { clase: 'band pink', nombre: 'Suave', color: 'pink' }, { clase: 'band x-acento', nombre: 'Principal', color: 'red' }];
+const CLASES_NUEVAS = FONDOS.map(f => f.clase);
+
+// Estilos de los apartados agregados. Solo se incluyen en la página cuando hay alguno.
+export const CSS_NUEVOS = `.x-cabeza{max-width:900px;margin-bottom:clamp(28px,3.5vw,48px)}.x-cabeza .lead,.x-nuevo .lead{max-width:60ch}
+.x-nuevo:not(.light,.pink){color:var(--ink)}.x-nuevo:not(.light,.pink) :is(summary,.keys li,.keys b){color:inherit}.x-nuevo .talk{color:var(--ink)}
+.x-acento{background:var(--red);color:#fff!important}.x-acento :is(.lead,p,span,figcaption){color:rgba(255,255,255,.92)}.x-acento .talk p{color:var(--mute)}.x-acento .btn{background:#fff;color:#111}.x-acento :is(em,summary::after,.step i){color:#fff;border-color:#fff}
+.x-nuevo :is(details,.keys,.keys li){border-color:color-mix(in srgb,currentColor 18%,transparent)}.x-nuevo:not(.light,.pink) .gal figcaption{color:inherit}
+.x-mosaico{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.x-foto{grid-area:span 2/span 2;border-radius:24px;overflow:hidden;min-height:340px;position:relative}.x-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.x-caja{border-radius:24px;padding:24px;background:color-mix(in srgb,currentColor 7%,transparent);display:flex;flex-direction:column;justify-content:flex-end;gap:8px;min-height:180px}.x-caja p{margin:0;font-size:16px}.x-nuevo:not(.x-acento) .x-foto+.x-caja{background:var(--red);color:#fff}.x-nuevo:not(.x-acento) .x-foto+.x-caja p{color:#fff}
+.x-agenda{border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.x-fila{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px 32px;align-items:baseline;padding:24px 0;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}.x-fila b{font-size:clamp(22px,2.4vw,34px);font-weight:800;letter-spacing:-.02em;line-height:1.1}.x-fila p{margin:0;font-size:19px;color:inherit}
+.x-cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:32px}.x-dato strong{display:block;font-size:clamp(44px,6vw,88px);font-weight:900;letter-spacing:-.045em;line-height:1;overflow-wrap:anywhere}.x-dato span{display:block;margin-top:8px}
+.x-citas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}.x-cita{margin:0;border-radius:24px;padding:clamp(24px,3vw,36px);background:color-mix(in srgb,currentColor 7%,transparent);display:flex;flex-direction:column;justify-content:space-between;gap:24px}.x-cita p{margin:0;font-family:var(--serif);font-size:clamp(22px,2vw,28px);line-height:1.25;color:inherit}.x-cita figcaption{font-weight:700}
+.x-pasos{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px;margin:0}
+.x-frase{text-align:center}.x-frase .big{max-width:16ch;margin:0 auto 26px;color:inherit}.x-frase .lead{margin-inline:auto}.x-frase .btns{justify-content:center;margin-top:28px}
+.x-caja:last-child:nth-child(even){grid-column:span 2}
+@media(max-width:900px){.x-mosaico{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.x-mosaico,.x-fila{grid-template-columns:minmax(0,1fr)}.x-foto,.x-caja:last-child:nth-child(even){grid-area:auto}.x-foto{min-height:280px}.x-caja{min-height:0}}`;
 const CON_CODIGO = ['consultoria', 'galeria', 'contratar'];
 const FIJOS_ARRIBA_ABAJO = ['nav', 'inicio', 'footer', 'wa'];
 
@@ -116,7 +132,7 @@ export function aplicar(doc, contenido, { editor = false } = {}) {
     if (!el && !k.startsWith('n-')) continue;
     if (!el) {
       el = doc.createElement('section');
-      el.className = a.clase; el.id = k;
+      el.className = a.clase + ' x-nuevo'; el.id = k;
       porClave.set(k, el);
     }
     const fijos = [...el.querySelectorAll(FIJOS)].map(f => f.cloneNode(true));
@@ -143,6 +159,9 @@ export function aplicar(doc, contenido, { editor = false } = {}) {
     for (const a of doc.querySelectorAll(`.links a[href="#${k}"], footer a[href="#${k}"]`)) a.remove();
   }
 
+  if ((nuevos.length || editor) && !doc.getElementById('apartados-nuevos')) {
+    const n = doc.createElement('style'); n.id = 'apartados-nuevos'; n.textContent = CSS_NUEVOS; doc.head.appendChild(n);
+  }
   let st = doc.getElementById('tema-editado');
   const css = cssTema(c.tema);
   if (css || editor) {

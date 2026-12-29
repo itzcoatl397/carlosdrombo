@@ -1,5 +1,6 @@
 import config from './config.js';
-import { COLORES, NOMBRES, FIJOS, aplicar, apartadosDe, clave, contraste, cssTema, esMovible, limpiar, normalizar, ordenCompleto, vacio } from './aplicar.js';
+import { DISENOS, leerTexto } from './disenos.js';
+import { COLORES, CSS_NUEVOS, FONDOS, NOMBRES, FIJOS, aplicar, apartadosDe, clave, contraste, cssTema, esMovible, limpiar, normalizar, ordenCompleto, vacio } from './aplicar.js';
 
 const $ = id => document.getElementById(id);
 if (config.supabaseUrl) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'supabase.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
@@ -12,22 +13,8 @@ const ICONOS = {
   borrar: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', original: 'M4 4v6h6M4.5 15a8 8 0 1 0 1-8L4 10',
 };
 // Piezas repetibles dentro de un apartado: se pueden mover, duplicar y eliminar.
-const PIEZAS = '.talk,.also>div,.stop,.fact,.keys>li,.step,.gal>li,details,.promise>div,.stats .wrap>div,.track>span,.tags>span,.btns>a,.links>a,footer .wrap>div>a';
+const PIEZAS = '.talk,.also>div,.stop,.fact,.keys>li,.step,.gal>li,details,.promise>div,.stats .wrap>div,.track>span,.tags>span,.btns>a,.links>a,footer .wrap>div>a,.x-caja,.x-fila,.x-dato,.x-cita';
 const EN_LINEA = new Set(['A', 'B', 'BR', 'EM', 'I', 'SMALL', 'SPAN', 'STRONG', 'SUP']);
-const IMG_MUESTRA = 'img/escenario-1.jpg';
-const PLANTILLAS = [
-  { nombre: 'Texto', ayuda: 'Un título y un párrafo', clase: 'band light',
-    html: '<div class="wrap"><h2>Escribe aquí el título</h2><p class="lead" style="margin-top:18px">Escribe aquí el texto de este apartado.</p></div>' },
-  { nombre: 'Texto con imagen', ayuda: 'Texto y botón a un lado, foto al otro', clase: 'band',
-    html: `<div class="wrap action"><div><h2>Escribe aquí el título</h2><p class="lead" style="margin-top:18px">Escribe aquí el texto de este apartado.</p><a class="btn b-red arrow" href="#contratar">Solicitar disponibilidad</a></div><div class="reel"><img src="${IMG_MUESTRA}" alt=""></div></div>` },
-  { nombre: 'Tarjetas', ayuda: 'Tres tarjetas con foto, título y texto', clase: 'band',
-    html: `<div class="wrap"><div class="head"><h2>Escribe aquí el título</h2></div><div class="talks">${[1, 2, 3].map(n => `<article class="talk" style="color:var(--ink)"><div class="ph"><img src="img/escenario-${n}.jpg" alt=""></div><div class="in"><h3>Título de la tarjeta</h3><p>Texto de la tarjeta.</p></div></article>`).join('')}</div></div>` },
-  { nombre: 'Fotos', ayuda: 'Una fila de fotos que se desliza', clase: 'band light',
-    html: `<div class="wrap"><div class="head"><h2>Escribe aquí el título</h2></div><ul class="gal" tabindex="0">${[1, 2, 3].map(n => `<li><figure><img src="img/escenario-${n}.jpg" alt=""><figcaption>Pie de foto</figcaption></figure></li>`).join('')}</ul></div>` },
-  { nombre: 'Llamado a la acción', ayuda: 'Una frase grande con un botón', clase: 'band pink',
-    html: '<div class="wrap" style="text-align:center"><p class="big" style="margin-bottom:26px;color:inherit">Escribe aquí tu frase.</p><div class="btns" style="justify-content:center"><a class="btn b-red arrow" href="#contratar">Consulta fechas disponibles</a></div></div>' },
-];
-
 let baseHtml, contenido = vacio(), orden = [], doc, sel = null;
 let pasado = [], futuro = [], guardarEn, guardando = Promise.resolve(), pendiente = false, bloqueado = false;
 
@@ -88,7 +75,8 @@ async function iniciar() {
 /* ---------- página editable ---------- */
 const CSS_EDITOR = `*{animation:none!important;scroll-behavior:auto!important}.track{flex-wrap:wrap;width:auto!important;padding:0 16px;gap:16px!important}.track [aria-hidden]{display:none!important}
 .pic{position:relative!important;top:0!important}[data-ed-aqui]{outline:2px dashed #4C8DFF!important;outline-offset:4px;cursor:pointer}[data-ed-sel]{outline:3px solid #4C8DFF!important;outline-offset:4px}[contenteditable]{cursor:text}
-nav{position:absolute!important}[data-oculto]{opacity:.28;filter:grayscale(1)}.wa{pointer-events:none}`;
+nav{position:absolute!important}[data-oculto]{opacity:.28;filter:grayscale(1)}.wa{pointer-events:none}
+#ed-mas button{position:absolute;left:50%;z-index:50;transform:translate(-50%,-50%);min-height:40px;padding:0 18px;border:0;border-radius:99px;background:#4C8DFF;color:#fff;font:700 14px 'Inter Tight',sans-serif;cursor:pointer;opacity:.0;transition:opacity .15s}#ed-mas button:hover,#ed-mas button:focus-visible,#ed-mas button[data-cerca]{opacity:1}@media(hover:none){#ed-mas button{opacity:.9}}`;
 function preparar() {
   const d = new DOMParser().parseFromString(baseHtml, 'text/html');
   ({ orden } = aplicar(d, contenido, { editor: true }));
@@ -107,7 +95,8 @@ async function abrirPagina() {
   d.head.prepend(meta, b); d.head.append(st);
   await new Promise(ok => { f.onload = ok; f.srcdoc = '<!DOCTYPE html>' + d.documentElement.outerHTML; });
   doc = f.contentDocument;
-  escuchar(); pintarLista();
+  escuchar(); pintarLista(); ponerMas();
+  new (doc.defaultView.ResizeObserver)(ponerMas).observe(doc.body);
 }
 function pintar() {
   soltar();
@@ -115,7 +104,7 @@ function pintar() {
   doc.body.innerHTML = d.body.innerHTML;
   doc.getElementById('tema-editado').textContent = cssTema(contenido.tema);
   doc.defaultView.scrollTo(0, y);
-  pintarLista();
+  pintarLista(); ponerMas();
 }
 const nodo = k => apartadosDe(doc).find(e => clave(e) === k);
 const apartadoDe = el => { while (el && el.parentElement !== doc.body) el = el.parentElement; return el; };
@@ -164,7 +153,7 @@ const tieneTexto = el => [...el.childNodes].some(n => n.nodeType === 3 && n.data
 const esTexto = el => tieneTexto(el) && [...el.querySelectorAll('*')].every(x => EN_LINEA.has(x.tagName));
 function buscar(e) {
   let t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
-  if (!t || t === doc.documentElement || t === doc.body) return null;
+  if (!t || t === doc.documentElement || t === doc.body || t.closest('#ed-mas')) return null;
   const fijo = t.closest(FIJOS + ',.brand');
   if (fijo) return { fijo };
   let texto = null;
@@ -196,23 +185,26 @@ function elegir(s) {
 }
 function escuchar() {
   let aqui;
+  const mas = e => e.target.closest?.('#ed-mas button');
+  doc.addEventListener('mousemove', e => { for (const b of doc.querySelectorAll('#ed-mas button')) b.toggleAttribute('data-cerca', Math.abs(b.getBoundingClientRect().top + 20 - e.clientY) < 70); });
   doc.addEventListener('mouseover', e => {
     aqui?.removeAttribute('data-ed-aqui'); aqui = null;
     const s = buscar(e), el = s && !s.fijo && principalDe(s);
     if (el && el !== (sel && principalDe(sel))) { aqui = el; el.setAttribute('data-ed-aqui', ''); }
   });
   doc.addEventListener('mousedown', e => {
+    if (mas(e)) return;
     const s = buscar(e);
     if (sel?.texto?.isContentEditable && s?.texto === sel.texto) return;
     aqui?.removeAttribute('data-ed-aqui');
     elegir(s);
     if (s && !s.texto) e.preventDefault();
   });
-  doc.addEventListener('click', e => { e.preventDefault(); const s = buscar(e); if (s?.texto && sel?.texto === s.texto && s.enlace !== sel.enlace) { sel.enlace = s.enlace; pintarBarra(); } }, true);
+  doc.addEventListener('click', e => { e.preventDefault(); const m = mas(e); if (m) { const i = +m.dataset.lugar; soltar(); return abrirAgregar(i); } const s = buscar(e); if (s?.texto && sel?.texto === s.texto && s.enlace !== sel.enlace) { sel.enlace = s.enlace; pintarBarra(); } }, true);
   doc.addEventListener('submit', e => e.preventDefault(), true);
   doc.addEventListener('dragstart', e => e.preventDefault());
   doc.addEventListener('beforeinput', e => { if (sel?.texto && !sel.cambio) { antes(); sel.cambio = true; } if (e.inputType === 'insertParagraph') { e.preventDefault(); doc.execCommand('insertLineBreak'); } });
-  doc.addEventListener('input', () => { if (sel?.texto) { anotarApartado(apartadoDe(sel.texto)); programar(); } });
+  doc.addEventListener('input', () => { if (sel?.texto) { const a = apartadoDe(sel.texto); anotarApartado(a); if (clave(a).startsWith('n-')) pintarLista(); programar(); } });
   doc.addEventListener('paste', e => { e.preventDefault(); doc.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s*\n\s*/g, ' ')); });
   doc.addEventListener('drop', e => e.preventDefault());
   const espacio = e => e.key === ' ' && doc.activeElement?.closest?.('summary,button');
@@ -265,6 +257,12 @@ function pintarBarra() {
     const g = s.pieza.matches('.gal>li');
     b.append(conNombre(boton('subir', () => mover(-1)), 'Mover antes'), conNombre(boton('bajar', () => mover(1)), 'Mover después'),
       boton(g ? 'Agregar foto' : 'Duplicar', () => duplicar(g)), boton('Eliminar', eliminar, 'peligro'));
+  }
+  const k = clave(apartadoDe(principalDe(s)));
+  if (k.startsWith('n-')) {
+    const g = document.createElement('div'); g.className = 'grupo'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Fondo del apartado');
+    for (const f of FONDOS) { const x = conNombre(boton('', () => cambiar(() => { contenido.apartados[k].clase = f.clase; })), `Fondo ${f.nombre.toLowerCase()}`); x.setAttribute('aria-pressed', contenido.apartados[k].clase === f.clase); muestra(x, f); g.append(x); }
+    b.append(g);
   }
 }
 const anotar = el => { anotarApartado(apartadoDe(el)); pintarLista(); programar(); };
@@ -366,21 +364,109 @@ async function ocultar(k) {
 }
 async function restaurar(k) { if (await confirmar(`¿Volver a la versión original de "${nombreDe(k)}"?`, 'Se quitan tus cambios de textos y fotos en este apartado.', 'Volver a la original')) cambiar(() => { delete contenido.apartados[k]; }); }
 function borrarApartado(k) { cambiar(() => { delete contenido.apartados[k]; contenido.orden = orden.filter(x => x !== k); contenido.ocultos = contenido.ocultos.filter(x => x !== k); }); avisar('Apartado eliminado. Puedes recuperarlo con Deshacer.'); }
-$('agregar').addEventListener('click', () => $('d-agregar').showModal());
-$('plantillas').append(...PLANTILLAS.map(p => {
-  const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; s.textContent = p.ayuda; b.append(p.nombre, s);
-  b.addEventListener('click', () => {
-    $('d-agregar').close();
+
+/* ---------- agregar apartado ---------- */
+// Cada diseño se dibuja con los estilos reales del sitio y con lo que se va escribiendo, para elegir viendo el resultado.
+const nuevoAp = { lugar: 0, fondo: '', fotos: [] };
+let hojas, elegido = false;
+function abrirAgregar(lugar) {
+  nuevoAp.lugar = lugar; nuevoAp.fondo = '';
+  $('texto-nuevo').value = ''; quitarFotos();
+  $('d-agregar').showModal(); pintarFondos(); pintarDisenos(); $('texto-nuevo').focus();
+}
+function quitarFotos() { for (const f of nuevoAp.fotos) URL.revokeObjectURL(f.url); nuevoAp.fotos = []; pintarFotos(); }
+// Sin elegir lugar, se agrega debajo del apartado que se está viendo.
+function lugarVisible() {
+  const mitad = doc.defaultView.innerHeight / 2, i = orden.findIndex(k => { const r = nodo(k).getBoundingClientRect(); return r.top <= mitad && r.bottom > mitad; });
+  return i >= 0 ? i + 1 : nodo('footer').getBoundingClientRect().top <= mitad ? orden.length : 0;
+}
+$('agregar').addEventListener('click', () => { soltar(); abrirAgregar(lugarVisible()); });
+const datosNuevos = () => ({ ...leerTexto($('texto-nuevo').value), fotos: nuevoAp.fotos.map(f => f.url) });
+
+function pintarDisenos() {
+  const cel = innerWidth < 700, ancho = cel ? 390 : 1240;
+  if (!hojas) {
+    const css = [...new DOMParser().parseFromString(baseHtml, 'text/html').querySelectorAll('style')].map(x => x.textContent).join('\n');
+    hojas = [css, CSS_NUEVOS, ''].map(() => new CSSStyleSheet());
+    hojas[0].replaceSync(css.replace(/:root(?=[{[])/g, ':host').replace(/(^|[}\n])body\{/g, '$1.cuerpo{'));
+    hojas[1].replaceSync(CSS_NUEVOS + '*{animation:none!important}.cuerpo{pointer-events:none}');
+  }
+  hojas[2].replaceSync(cssTema(contenido.tema).replace(':root{', ':host{'));
+  const d = datosNuevos();
+  $('disenos').replaceChildren(...DISENOS.map(x => {
+    const b = document.createElement('button'), v = document.createElement('div'), n = document.createElement('b');
+    b.type = 'button'; b.dataset.d = x.id; v.className = 'vista'; n.textContent = x.nombre;
+    const raiz = v.attachShadow({ mode: 'open' }); raiz.adoptedStyleSheets = hojas;
+    const c = document.createElement('div'); c.className = 'cuerpo'; c.inert = true;
+    c.innerHTML = `<section class="${nuevoAp.fondo || x.fondo} x-nuevo" style="width:${ancho}px;min-height:${cel ? 0 : 640}px;padding:64px ${cel ? 16 : 56}px;transform-origin:0 0">${x.html(d)}</section>`;
+    for (const i of c.querySelectorAll('img')) if (!/^(blob|data):/.test(i.getAttribute('src'))) i.src = new URL(config.raiz + i.getAttribute('src'), document.baseURI).href;
+    raiz.append(c); b.append(v, n);
+    if (x.ayuda) { const s = document.createElement('small'); s.textContent = x.ayuda; b.append(s); }
+    b.addEventListener('click', () => ponerDiseno(x));
+    return b;
+  }));
+  escalar();
+}
+function escalar() { for (const v of $('disenos').querySelectorAll('.vista')) { const s = v.shadowRoot.querySelector('section'); s.style.transform = `scale(${v.clientWidth / s.offsetWidth})`; } }
+new ResizeObserver(() => { if ($('d-agregar').open) escalar(); }).observe($('disenos'));
+let tTexto; $('texto-nuevo').addEventListener('input', () => { clearTimeout(tTexto); tTexto = setTimeout(pintarDisenos, 150); });
+
+function pintarFondos() {
+  const op = [{ clase: '', nombre: 'Sugerido' }, ...FONDOS];
+  $('fondos').replaceChildren(...op.map(f => {
+    const b = boton(f.nombre, () => { nuevoAp.fondo = f.clase; pintarFondos(); pintarDisenos(); });
+    b.setAttribute('aria-pressed', nuevoAp.fondo === f.clase); if (f.color) muestra(b, f); return b;
+  }));
+}
+function muestra(b, f) { const i = document.createElement('i'); i.className = 'muestra'; i.style.background = color(f.color); b.prepend(i); }
+function pintarFotos() {
+  $('fotos-nuevas').replaceChildren(...nuevoAp.fotos.map((f, i) => {
+    const b = conNombre(boton('', () => { URL.revokeObjectURL(f.url); nuevoAp.fotos.splice(i, 1); pintarFotos(); pintarDisenos(); }), `Quitar foto ${i + 1}`);
+    b.style.backgroundImage = `url(${f.url})`; return b;
+  }));
+}
+$('elegir-fotos').addEventListener('click', () => { $('archivos').value = ''; $('archivos').click(); });
+$('archivos').addEventListener('change', async () => {
+  $('elegir-fotos').disabled = true;
+  try { for (const f of [...$('archivos').files].slice(0, 12 - nuevoAp.fotos.length)) { const { blob } = await reducir(f); nuevoAp.fotos.push({ blob, url: URL.createObjectURL(blob) }); } $('error-nuevo').textContent = ''; }
+  catch (e) { $('error-nuevo').textContent = e.message; }
+  $('elegir-fotos').disabled = false; pintarFotos(); pintarDisenos();
+});
+
+async function ponerDiseno(x) {
+  if (elegido) return;
+  elegido = true; $('error-nuevo').textContent = '';
+  const d = datosNuevos(), b = $('disenos').querySelector(`[data-d=${x.id}]`);
+  b.classList.add('ocupado');
+  try {
+    let html = x.html(d);
+    for (const f of nuevoAp.fotos) if (html.includes(f.url)) { f.final ||= await almacen.subir(f.blob); html = html.replaceAll(f.url, () => f.final); }
+    if (!$('d-agregar').open) return; // se canceló mientras subían las fotos
     const k = 'n-' + Math.random().toString(36).slice(2, 9);
+    $('d-agregar').close();
     cambiar(() => {
-      contenido.apartados[k] = { html: p.html, clase: p.clase, nombre: 'Apartado nuevo' };
-      const o = orden.filter(x => x !== k), j = o.indexOf('contratar'); // antes del formulario de contacto
-      o.splice(j < 0 ? o.length : j, 0, k); contenido.orden = o;
+      contenido.apartados[k] = { html, clase: nuevoAp.fondo || x.fondo, nombre: d.titulo || x.nombre };
+      const o = [...orden]; o.splice(nuevoAp.lugar, 0, k); contenido.orden = o;
     });
-    nodo(k).scrollIntoView(); avisar('Apartado agregado antes del contacto. Muévelo con las flechas.');
-  });
-  return b;
-}));
+    const el = nodo(k), t = el.querySelector('h2,.big');
+    el.scrollIntoView();
+    if (!d.titulo) { elegir({ texto: t, enlace: null, pieza: null }); $('pagina').contentWindow.focus(); t.focus({ preventScroll: true }); doc.getSelection().selectAllChildren(t); }
+    avisar(d.titulo ? 'Apartado agregado.' : 'Apartado agregado. Escribe el título.');
+  } catch (e) { $('error-nuevo').textContent = e.message; }
+  finally { elegido = false; b.classList.remove('ocupado'); }
+}
+
+// Botones "+" entre apartados, dentro de la página. Van fuera del body para no guardarse con el contenido.
+function ponerMas() {
+  doc.getElementById('ed-mas')?.remove();
+  const capa = doc.createElement('div'); capa.id = 'ed-mas';
+  orden.forEach((k, i) => punto(i, nodo(k))); punto(orden.length, nodo('footer'));
+  function punto(i, el) {
+    const b = doc.createElement('button'); b.type = 'button'; b.textContent = '+ Agregar aquí'; b.dataset.lugar = i;
+    b.style.top = el.getBoundingClientRect().top + doc.defaultView.scrollY + 'px'; capa.append(b);
+  }
+  doc.documentElement.append(capa);
+}
 
 /* ---------- colores ---------- */
 const color = id => contenido.tema[id] || COLORES.find(c => c.id === id).base;

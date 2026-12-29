@@ -75,8 +75,11 @@ test('modo de prueba: textos, fotos, piezas, apartados, colores, deshacer e hist
   assert.equal(((await borrador(p)).apartados.preguntas.html.match(/<details open/g) || []).length, 1, 'solo la primera pregunta queda abierta');
 
   // apartado nuevo, mover, ocultar
-  await p.click('#agregar'); await p.click('#plantillas >> text=Tarjetas');
+  await p.click('#lista [data-k=final] .ir'); await p.click('#lista [data-k=contratar] .ir'); await p.evaluate(() => { const w = document.getElementById('pagina').contentWindow; w.scrollBy(0, -w.innerHeight * .7); });
+  await p.click('#agregar'); await p.click('[data-d=tarjetas]');
   assert.equal(await f.locator('[id^="n-"] .talk').count(), 3);
+  await p.keyboard.type('Apartado nuevo');
+  assert.equal(await f.locator('[id^="n-"] h2').textContent(), 'Apartado nuevo', 'el título queda listo para escribir');
   await p.click('#lista [aria-label^="Subir Apartado nuevo"]');
   await p.click('[aria-label="Ocultar Cómo se prepara"]');
   if (CAP) await p.screenshot({ path: CAP + '/2-apartado.png' });
@@ -130,12 +133,53 @@ test('modo de prueba: textos, fotos, piezas, apartados, colores, deshacer e hist
   assert.deepEqual([...errores, ...x.errores], []);
 });
 
+test('agregar apartado: el texto pegado llena los diseños y se inserta donde se pidió', async t => {
+  await construir();
+  const { p, f, errores } = await abrir(t);
+  await p.goto(url + '/panel/');
+  await f.locator('.hero h1').waitFor();
+  await p.click('#lista [data-k=carlos] .ir');
+  const caja = await p.locator('#pagina').boundingBox();
+  await p.mouse.move(caja.x + 300, caja.y + 10);
+  await f.locator('#ed-mas button[data-cerca]').first().waitFor();
+  if (CAP) await p.screenshot({ path: CAP + '/7-mas.png' });
+  const lugar = await f.locator('#ed-mas button').evaluateAll(l => l.map(b => +b.dataset.lugar));
+  assert.equal(lugar.length, 13);
+  await f.locator('#ed-mas button[data-lugar="6"]').click();
+  if (CAP) { await p.waitForTimeout(600); await p.screenshot({ path: CAP + '/8-disenos.png' }); }
+  await p.fill('#texto-nuevo', 'Agenda 2027\nVen a verme en persona <b>\n12 de marzo: Foro de turismo, Cancún\n- 8 de abril: Congreso, Mérida\n15 de mayo | Cumbre, Monterrey');
+  await p.setInputFiles('#archivos', [FOTO]);
+  await p.locator('#fotos-nuevas button').waitFor();
+  await p.locator('[data-d=agenda] .x-fila').nth(2).waitFor();
+  assert.equal(await p.locator('[data-d=mosaico] .x-foto img[src^="blob:"]').count(), 1);
+  if (CAP) { await p.waitForTimeout(300); await p.screenshot({ path: CAP + '/9-texto.png' }); await p.locator('[data-d=frase]').scrollIntoViewIfNeeded(); await p.screenshot({ path: CAP + '/10-texto-b.png' }); }
+  await p.click('[data-d=mosaico]');
+  const ids = await f.locator('body > section').evaluateAll(l => l.map(e => e.id));
+  const n = ids.findIndex(i => i.startsWith('n-'));
+  assert.equal(ids[n - 1], 'carlos'); // el botón 6 está debajo de "Sobre Carlos"
+  assert.equal(await f.locator('[id^="n-"] .x-caja').count(), 3);
+  if (CAP) { await p.waitForTimeout(300); await p.screenshot({ path: CAP + '/11-puesto.png' }); }
+  await f.locator('[id^="n-"] .x-caja h3').first().click();
+  await p.click('.barra [aria-label="Fondo claro"]');
+  await guardado(p);
+  const b = await borrador(p), a = b.apartados[ids[n]];
+  assert.equal(a.clase, 'band light'); assert.equal(a.nombre, 'Agenda 2027');
+  assert.match(a.html, /&lt;b&gt;/); assert.match(a.html, /src="data:image\/jpeg/); assert.doesNotMatch(a.html, /blob:|ed-mas/);
+  await p.click('#deshacer'); await p.click('#deshacer');
+  assert.equal(await f.locator('[id^="n-"]').count(), 0);
+  assert.deepEqual(errores, []);
+});
+
 test('celular: el panel cabe y se puede editar', async t => {
   await construir();
   const { p, f, errores } = await abrir(t, { viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
   await p.goto(url + '/panel/');
   await f.locator('.hero h1').tap();
   await p.locator('.barra >> text=Negritas').waitFor();
+  await p.tap('#agregar'); await p.locator('[data-d=agenda] .vista').waitFor();
+  assert.ok(await p.evaluate(() => { const d = document.getElementById('d-agregar'); return d.scrollWidth <= d.clientWidth; }));
+  if (CAP) await p.screenshot({ path: CAP + '/12-celular.png' });
+  await p.tap('#d-agregar [data-cerrar]');
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (CAP) await p.screenshot({ path: CAP + '/5-celular.png' });
   assert.deepEqual(errores, []);
