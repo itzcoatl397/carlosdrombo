@@ -1,0 +1,17 @@
+{
+  "name": "carlosdrombo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node herramientas/construir.mjs",
+    "test": "node --test pruebas/*.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "linkedom": "^0.18.15"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "playwright-core": "^1.66.1"
+  }
+}

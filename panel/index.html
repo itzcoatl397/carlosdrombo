@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editar mi página</title>
+<meta name="claude:search" content="Panel para editar una página web ya diseñada: se hace clic en un texto o una foto y se cambia ahí mismo. Permite cambiar colores, mover, ocultar y agregar apartados, deshacer, publicar y recuperar versiones. Editor visual parecido a WordPress, pero pequeño.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main id="acceso" class="acceso" hidden>
+ <form id="f-acceso">
+  <h1 id="acceso-titulo">Entra a tu página</h1>
+  <p id="acceso-texto"></p>
+  <label id="c-correo">Correo<input id="correo" type="email" autocomplete="username" required></label>
+  <label id="c-clave">Contraseña<input id="clave" type="password" minlength="10" required></label>
+  <p id="acceso-error" class="error" role="alert"></p>
+  <button class="principal" id="acceso-boton">Entrar</button>
+  <div class="otros"><button type="button" class="enlace" data-modo="entrar">Ya tengo cuenta</button><button type="button" class="enlace" data-modo="crear">Crear mi cuenta</button><button type="button" class="enlace" data-modo="recuperar">Olvidé mi contraseña</button></div>
+ </form>
+ <div id="sin-permiso" hidden>
+  <h1>Tu cuenta todavía no puede editar esta página</h1>
+  <p>Entraste como <b id="quien"></b>. Pide a quien administra el sitio que autorice este correo.</p>
+  <button class="principal" id="otra-cuenta">Entrar con otra cuenta</button>
+ </div>
+</main>
+
+<div id="editor" class="editor" hidden>
+ <header>
+  <b class="marca">Editar mi página</b>
+  <span id="estado" role="status"></span>
+  <div class="grupo">
+   <button id="deshacer" aria-label="Deshacer" title="Deshacer" disabled><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12h-1" transform="translate(0 -3)"/></svg></button>
+   <button id="rehacer" aria-label="Rehacer" title="Rehacer" disabled><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12h1" transform="translate(0 -3)"/></svg></button>
+  </div>
+  <div class="grupo vistas" role="group" aria-label="Tamaño de la vista"><button id="v-compu" aria-pressed="true">Computadora</button><button id="v-cel" aria-pressed="false">Celular</button></div>
+  <button id="salir" class="discreto">Salir</button>
+  <button id="publicar" class="principal">Publicar</button>
+ </header>
+ <p id="aviso-prueba" class="aviso" hidden>Modo de prueba: los cambios se guardan solo en este navegador y no salen en la página.</p>
+ <aside>
+  <nav role="tablist" aria-label="Herramientas"><button role="tab" id="t-apartados" aria-controls="p-apartados" aria-selected="true">Apartados</button><button role="tab" id="t-colores" aria-controls="p-colores" aria-selected="false">Colores</button><button role="tab" id="t-historial" aria-controls="p-historial" aria-selected="false">Historial</button></nav>
+  <section id="p-apartados" role="tabpanel" aria-labelledby="t-apartados">
+   <button id="agregar" class="secundario">Agregar apartado</button>
+   <ul id="lista"></ul>
+  </section>
+  <section id="p-colores" role="tabpanel" aria-labelledby="t-colores" hidden>
+   <div id="colores"></div>
+   <div id="contraste" role="status"></div>
+   <button id="colores-originales" class="secundario">Volver a los colores originales</button>
+  </section>
+  <section id="p-historial" role="tabpanel" aria-labelledby="t-historial" hidden>
+   <p class="ayuda">Cada vez que publicas se guarda una versión. Al recuperar una, la revisas aquí antes de publicarla.</p>
+   <ul id="versiones"></ul>
+  </section>
+ </aside>
+ <div class="lienzo">
+  <div id="barra" class="barra" role="toolbar" aria-label="Opciones de lo seleccionado"></div>
+  <div class="marco" id="marco"><iframe id="pagina" title="Tu página"></iframe></div>
+ </div>
+</div>
+
+<dialog id="d-agregar"><h2>¿Qué quieres agregar?</h2><div id="plantillas"></div><button class="discreto" data-cerrar>Cancelar</button></dialog>
+<dialog id="d-confirmar"><h2 id="dc-titulo"></h2><p id="dc-texto"></p><div class="acciones"><button class="discreto" data-cerrar>Cancelar</button><button class="principal" id="dc-si"></button></div></dialog>
+<input id="archivo" type="file" accept="image/*" hidden>
+<div id="toast" role="status"></div>
+<script type="module" src="panel.js"></script>
+</body>
+</html>
