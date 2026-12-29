@@ -36,7 +36,7 @@ async function traerImagen(src) {
 async function principal() {
   await rm(dist, { recursive: true, force: true });
   await mkdir(new URL('panel/', dist), { recursive: true });
-  for (const f of ['img', 'aviso-de-privacidad.html', 'robots.txt', 'sitemap.xml', 'panel']) await cp(new URL(f, raiz), new URL(f, dist), { recursive: true });
+  for (const f of ['img', 'aviso-de-privacidad.html', 'robots.txt', 'sitemap.xml', '_headers', 'panel']) await cp(new URL(f, raiz), new URL(f, dist), { recursive: true });
   const base = await readFile(new URL('index.html', raiz), 'utf8');
   let salida = base;
   if (url) {

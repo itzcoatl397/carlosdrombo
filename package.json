@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node herramientas/construir.mjs",
+    "build": "node --env-file=supabase/publico.env herramientas/construir.mjs",
     "test": "node --test pruebas/*.test.mjs"
   },
   "dependencies": {
