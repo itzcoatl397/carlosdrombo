@@ -328,6 +328,18 @@ nav .btn{min-height:44px;padding:0 20px;font-size:15px}
 .meter i{height:10px;border-radius:99px;background:rgba(255,255,255,.1);transition:background .2s}
 .meter i.on{background:var(--red)}
 .verdict{font-weight:600;min-height:3.2em;color:#fff}
+/* galería */
+.gal{list-style:none;margin:0;padding:0 0 6px;display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:24px}
+.gal::-webkit-scrollbar{display:none}
+.gal li{flex:none;scroll-snap-align:start;max-width:100%}
+.gal figure{margin:0}
+.gal img{height:clamp(380px,38vw,520px);width:auto;max-width:100%;object-fit:cover;border-radius:24px;background:#EDE8E6}
+.gal figcaption{margin-top:12px;font-size:15px;font-weight:600;color:var(--soft)}
+.gal:focus-visible,.gal-nav button:focus-visible{outline:3px solid #FF8FA3;outline-offset:3px}
+.gal-nav{display:flex;gap:10px}
+.gal-nav button{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--dark);background:#fff;color:var(--dark);font:500 22px/1 var(--sans);cursor:pointer;transition:background .15s,color .15s}
+.gal-nav button:hover:not(:disabled){background:var(--dark);color:#fff}
+.gal-nav button:disabled{opacity:.3;cursor:default}
 /* faq */
 .faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(32px,5vw,80px)}
 @media(max-width:860px){.faq{grid-template-columns:minmax(0,1fr)}}
@@ -481,7 +493,7 @@ footer a:hover{color:#fff}
 
 <section class="band" id="carlos">
  <div class="wrap about">
-  <div class="pic"><img src="img/carlos-expositor.jpg" alt="Carlos Drombo, con micrófono de diadema, expone en el escenario de ANPIC" onerror="this.hidden=true"></div>
+  <div class="pic"><img src="img/carlos-expositor.jpg" alt="Carlos Drombo, con micrófono de diadema, expone en el escenario" onerror="this.hidden=true"></div>
   <div>
    <h2>Un estratega que vive la IA <em>antes de enseñarla.</em></h2>
    <p class="lead" style="margin-top:20px;color:var(--ink)">Carlos Drombo es conferencista internacional y consultor en inteligencia artificial aplicada a los negocios, con más de 25 años en marketing, turismo, innovación y transformación digital.</p>
@@ -542,7 +554,23 @@ footer a:hover{color:#fff}
  </div>
 </section>
 
-<section class="band light" id="preguntas">
+<section class="band light" id="galeria">
+ <div class="wrap">
+  <div class="head">
+   <h2>Carlos en el <em>escenario.</em></h2>
+   <div class="gal-nav"><button type="button" id="gal-prev" aria-label="Foto anterior">←</button><button type="button" id="gal-next" aria-label="Foto siguiente">→</button></div>
+  </div>
+  <ul class="gal" id="gal" tabindex="0" aria-label="Galería de fotos de Carlos Drombo en conferencias">
+   <li><figure><img src="img/galeria/evento-corporativo.jpg" width="1500" height="1000" alt="Carlos Drombo en el escenario junto a una pantalla con datos, frente al público de un evento corporativo" loading="lazy"><figcaption>Conferencia en evento corporativo</figcaption></figure></li>
+   <li><figure><img src="img/galeria/foro-viajes-eventos.jpg" width="800" height="1000" alt="Carlos Drombo habla con micrófono en mano frente a la pantalla del Foro de Viajes y Eventos Corporativos 2026" loading="lazy"><figcaption>Foro de Viajes y Eventos Corporativos 2026</figcaption></figure></li>
+   <li><figure><img src="img/galeria/selfie-publico.jpg" width="800" height="1000" alt="Selfie de Carlos Drombo sonriente con el público sentado detrás" loading="lazy"><figcaption>Selfie con el público</figcaption></figure></li>
+   <li><figure><img src="img/galeria/en-escenario.jpg" width="800" height="1000" alt="Carlos Drombo de pie en un escenario con flores e iluminación, con micrófono de diadema" loading="lazy"><figcaption>En el escenario</figcaption></figure></li>
+   <li><figure><img src="img/galeria/simposio-guadalajara.jpg" width="800" height="1000" alt="Carlos Drombo con su libro Mentalidad Imparable en el 4.º Simposio 2025 en Guadalajara" loading="lazy"><figcaption>4.º Simposio 2025, Guadalajara, Jalisco</figcaption></figure></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band light" id="preguntas" style="padding-top:0">
  <div class="wrap faq">
   <div><h2>Preguntas <em>frecuentes.</em></h2><p class="lead" style="margin-top:16px">Lo que nos preguntan los organizadores antes de contratar.</p></div>
   <div>
@@ -619,6 +647,15 @@ const nav=$('nav');const onS=()=>nav.classList.toggle('solid',scrollY>40);addEve
 const upd=()=>{const n=$('qs').querySelectorAll('input:checked').length;[...$('meter').children].forEach((b,i)=>b.classList.toggle('on',i<n));
  $('verdict').textContent=n<=1?'Estás empezando. La buena noticia: gran parte del avance está en lo básico.':n<=3?`${n} de 6. Hay bases, falta dirección y medición.`:n<=5?`${n} de 6. Estás listo para una hoja de ruta con objetivos claros.`:'6 de 6. Es momento de implementar a escala.'};
 $('qs').addEventListener('change',upd);upd();
+
+const gal=$('gal'),fotos=[...gal.children],prev=$('gal-prev'),next=$('gal-next');
+const pos=x=>x.offsetLeft-gal.offsetLeft;
+const mover=d=>{const x=gal.scrollLeft,t=d>0?fotos.find(l=>pos(l)>x+4):fotos.findLast(l=>pos(l)<x-4);
+ if(t)gal.scrollTo({left:pos(t),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+const flechas=()=>{prev.disabled=gal.scrollLeft<4;next.disabled=gal.scrollLeft>gal.scrollWidth-gal.clientWidth-24};
+prev.addEventListener('click',()=>mover(-1));next.addEventListener('click',()=>mover(1));
+gal.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();mover(d)}});
+gal.addEventListener('scroll',flechas,{passive:true});addEventListener('resize',flechas);flechas();
 
 const f=$('f');
 f.addEventListener('submit',async e=>{e.preventDefault();
