@@ -34,26 +34,43 @@
   <b class="marca">Editar mi página</b>
   <span id="estado" role="status"></span>
   <div class="grupo">
-   <button id="deshacer" aria-label="Deshacer" title="Deshacer" disabled><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12h-1" transform="translate(0 -3)"/></svg></button>
+   <button id="deshacer" aria-label="Deshacer" title="Deshacer" disabled><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12h-1" transform="translate(0 -3)"/></svg><span>Deshacer</span></button>
    <button id="rehacer" aria-label="Rehacer" title="Rehacer" disabled><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12h1" transform="translate(0 -3)"/></svg></button>
   </div>
   <div class="grupo vistas" role="group" aria-label="Tamaño de la vista"><button id="v-compu" aria-pressed="true">Computadora</button><button id="v-cel" aria-pressed="false">Celular</button></div>
+  <button id="ayuda" class="discreto">Ayuda</button>
   <button id="salir" class="discreto">Salir</button>
   <button id="publicar" class="principal">Publicar</button>
  </header>
  <p id="aviso-prueba" class="aviso" hidden>Modo de prueba: los cambios se guardan solo en este navegador y no salen en la página.</p>
- <aside>
-  <nav role="tablist" aria-label="Herramientas"><button role="tab" id="t-apartados" aria-controls="p-apartados" aria-selected="true">Apartados</button><button role="tab" id="t-colores" aria-controls="p-colores" aria-selected="false">Colores</button><button role="tab" id="t-historial" aria-controls="p-historial" aria-selected="false">Historial</button></nav>
-  <section id="p-apartados" role="tabpanel" aria-labelledby="t-apartados">
-   <button id="agregar" class="secundario">Agregar apartado</button>
-   <ul id="lista"></ul>
+ <aside id="lateral" aria-label="Herramientas">
+  <div id="cabeza" hidden><button id="volver"><span aria-hidden="true">←</span> Volver</button><h2 id="titulo-vista" tabindex="-1"></h2></div>
+  <section id="p-inicio">
+   <h2 id="saludo" tabindex="-1">¿Qué quieres cambiar?</h2>
+   <button class="tarea" data-ir="partes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 5v2M20 5v2M12 5v14M9 19h6"/></svg><span><b>Textos y fotos</b><small>Elige un apartado y cambia lo que dice</small></span></button>
+   <button class="tarea" data-ir="agregar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span><b>Agregar algo nuevo</b><small>Eventos, fotos, testimonios y más</small></span></button>
+   <button class="tarea" data-ir="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span><b>Menú de arriba</b><small>Los enlaces que ven tus visitantes</small></span></button>
+   <button class="tarea" data-ir="colores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2 0-1.500 1-2 2-2h2a3 3 0 0 0 3-3 9 9 0 0 0-9-11zM7.500 12h.01M10 7.500h.01M15 7.500h.01"/></svg><span><b>Colores</b><small>Botones, fondos y letras</small></span></button>
+   <button class="tarea" data-ir="ordenar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg><span><b>Ordenar u ocultar</b><small>Cambia de lugar los apartados</small></span></button>
+   <button class="tarea" data-ir="historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.500 15a8 8 0 1 0 1-8L4 10M12 8v4l3 2"/></svg><span><b>Versiones anteriores</b><small>Regresa a como estaba antes</small></span></button>
+   <p class="ayuda">También puedes hacer clic en cualquier texto o foto de tu página.</p>
   </section>
-  <section id="p-colores" role="tabpanel" aria-labelledby="t-colores" hidden>
+  <section id="p-partes" hidden><p class="ayuda">Elige el apartado que quieres cambiar.</p><div id="partes"></div></section>
+  <section id="p-parte" hidden></section>
+  <section id="p-menu" hidden>
+   <p class="ayuda">Son los enlaces de la parte de arriba. Cada uno lleva a un apartado o a otra página.</p>
+   <div id="enlaces"></div>
+   <button id="agregar-enlace" class="secundario">Agregar enlace</button>
+   <div id="menu-avisos" role="status"></div>
+   <p class="ayuda">En celular estos enlaces no se muestran, solo el botón.</p>
+  </section>
+  <section id="p-colores" hidden>
    <div id="colores"></div>
    <div id="contraste" role="status"></div>
    <button id="colores-originales" class="secundario">Volver a los colores originales</button>
   </section>
-  <section id="p-historial" role="tabpanel" aria-labelledby="t-historial" hidden>
+  <section id="p-ordenar" hidden><p class="ayuda">Usa las flechas para subir o bajar. Lo que ocultes no se borra.</p><ul id="lista"></ul></section>
+  <section id="p-historial" hidden>
    <p class="ayuda">Cada vez que publicas se guarda una versión. Al recuperar una, la revisas aquí antes de publicarla.</p>
    <ul id="versiones"></ul>
   </section>
@@ -78,6 +95,15 @@
   <button type="button" class="discreto" data-cerrar>Cancelar</button>
  </div>
  <div id="disenos" role="group" aria-label="Elige un diseño"></div>
+</dialog>
+<dialog id="d-ayuda" aria-labelledby="ay-titulo">
+ <h2 id="ay-titulo">Así se cambia tu página</h2>
+ <ol>
+  <li><b>Elige qué cambiar.</b> Usa el menú o haz clic en un texto o una foto de tu página.</li>
+  <li><b>Escribe o cambia la foto.</b> Lo ves en ese momento y se guarda solo. Si te equivocas, presiona Deshacer.</li>
+  <li><b>Publica cuando te guste.</b> Nadie ve tus cambios hasta que presionas Publicar.</li>
+ </ol>
+ <div class="acciones"><button class="principal" data-cerrar>Empezar</button></div>
 </dialog>
 <dialog id="d-confirmar"><h2 id="dc-titulo"></h2><p id="dc-texto"></p><div class="acciones"><button class="discreto" data-cerrar>Cancelar</button><button class="principal" id="dc-si"></button></div></dialog>
 <input id="archivo" type="file" accept="image/*" hidden>

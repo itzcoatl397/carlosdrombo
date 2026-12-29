@@ -16,4 +16,6 @@
 5. En el hosting, definir `SUPABASE_URL` y `SUPABASE_CLAVE` (la clave publicable, nunca la secreta).
 6. Crear en el hosting un enlace de publicación (en Netlify, "build hook") y guardarlo: `update public.ajustes set gancho_publicacion = 'https://...';`
 
+El panel abre en un menú guiado (`panel/panel.js`); los diseños para agregar apartados están en `panel/disenos.js`.
+
 Si un apartado ya fue editado en el panel, los cambios posteriores a ese apartado en `index.html` no se ven hasta que en el panel se use "Volver a la versión original". El formulario y el autodiagnóstico siempre salen de `index.html`.

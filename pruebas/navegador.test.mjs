@@ -23,10 +23,12 @@ async function abrir(t, op = {}) {
   const ctx = await nav.newContext({ viewport: { width: 1360, height: 850 }, ...op }), p = await ctx.newPage(), errores = [];
   p.setDefaultTimeout(8000);
   await ctx.route(u => u.hostname !== '127.0.0.1', r => r.abort()); // sin red externa
+  if (!op.primera) await ctx.addInitScript(() => { try { localStorage.setItem('panel-guia', '1'); } catch {} });
   p.on('pageerror', e => errores.push(e.message));
   t.after(() => ctx.close());
   return { p, errores, f: p.frameLocator('#pagina') };
 }
+const menu = async (p, v) => { while (await p.locator('#volver').isVisible()) await p.click('#volver'); await p.click(`[data-ir=${v}]`); };
 const guardado = p => p.waitForFunction(() => /Todo guardado/.test(document.getElementById('estado').textContent));
 const borrador = p => p.evaluate(() => JSON.parse(localStorage.getItem('panel-borrador')));
 
@@ -49,7 +51,7 @@ test('modo de prueba: textos, fotos, piezas, apartados, colores, deshacer e hist
 
   // foto de portada, que está detrás del degradado
   const caja = await p.locator('#pagina').boundingBox();
-  await f.locator('.hero h1').scrollIntoViewIfNeeded();
+  await menu(p, 'ordenar');
   await p.click('#lista [data-k=inicio] .ir');
   await p.mouse.click(caja.x + caja.width - 80, caja.y + 160);
   const [sel] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Cambiar foto')]);
@@ -75,11 +77,12 @@ test('modo de prueba: textos, fotos, piezas, apartados, colores, deshacer e hist
   assert.equal(((await borrador(p)).apartados.preguntas.html.match(/<details open/g) || []).length, 1, 'solo la primera pregunta queda abierta');
 
   // apartado nuevo, mover, ocultar
-  await p.click('#lista [data-k=final] .ir'); await p.click('#lista [data-k=contratar] .ir'); await p.evaluate(() => { const w = document.getElementById('pagina').contentWindow; w.scrollBy(0, -w.innerHeight * .7); });
-  await p.click('#agregar'); await p.click('[data-d=tarjetas]');
+  await menu(p, 'ordenar'); await p.click('#lista [data-k=final] .ir'); await p.click('#lista [data-k=contratar] .ir'); await p.evaluate(() => { const w = document.getElementById('pagina').contentWindow; w.scrollBy(0, -w.innerHeight * .7); });
+  await menu(p, 'agregar'); await p.click('[data-d=tarjetas]');
   assert.equal(await f.locator('[id^="n-"] .talk').count(), 3);
   await p.keyboard.type('Apartado nuevo');
   assert.equal(await f.locator('[id^="n-"] h2').textContent(), 'Apartado nuevo', 'el título queda listo para escribir');
+  await menu(p, 'ordenar');
   await p.click('#lista [aria-label^="Subir Apartado nuevo"]');
   await p.click('[aria-label="Ocultar Cómo se prepara"]');
   if (CAP) await p.screenshot({ path: CAP + '/2-apartado.png' });
@@ -90,14 +93,13 @@ test('modo de prueba: textos, fotos, piezas, apartados, colores, deshacer e hist
   assert.deepEqual(b.ocultos, ['metodo']);
 
   // colores
-  await p.click('#t-colores');
+  await menu(p, 'colores');
   await p.fill('#h-bg', '#F0E0D0'); await p.press('#h-bg', 'Enter');
   assert.match(await p.textContent('#contraste'), /texto sobre el fondo oscuro/);
   await p.fill('#h-bg', '#10243F'); await p.press('#h-bg', 'Enter');
   await p.fill('#h-red', '#0A7A5A'); await p.press('#h-red', 'Enter');
   assert.equal(await p.textContent('#contraste'), '');
   assert.equal(await f.locator('body').evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(16, 36, 63)');
-  await p.click('#lista [data-k=inicio] .ir', { force: true }).catch(() => {});
   if (CAP) { await p.evaluate(() => document.getElementById('pagina').contentWindow.scrollTo(0, 0)); await p.screenshot({ path: CAP + '/3-colores.png' }); }
   await p.click('#deshacer');
   assert.equal(await f.locator('body').evaluate(e => getComputedStyle(e.ownerDocument.documentElement).getPropertyValue('--red')), '#E11D3F');
@@ -105,10 +107,10 @@ test('modo de prueba: textos, fotos, piezas, apartados, colores, deshacer e hist
 
   // publicar y recuperar
   await p.click('#publicar'); await p.click('#dc-si');
-  await p.click('#t-historial');
+  await menu(p, 'historial');
   assert.equal(await p.locator('#versiones li').count(), 1);
-  await p.click('#t-colores'); await p.click('#colores-originales');
-  await p.click('#t-historial'); await p.click('#versiones button');
+  await menu(p, 'colores'); await p.click('#colores-originales');
+  await menu(p, 'historial'); await p.click('#versiones button');
   await p.locator('text=Versión recuperada').waitFor();
   await guardado(p);
   b = await borrador(p);
@@ -138,7 +140,7 @@ test('agregar apartado: el texto pegado llena los diseños y se inserta donde se
   const { p, f, errores } = await abrir(t);
   await p.goto(url + '/panel/');
   await f.locator('.hero h1').waitFor();
-  await p.click('#lista [data-k=carlos] .ir');
+  await menu(p, 'ordenar'); await p.click('#lista [data-k=carlos] .ir');
   const caja = await p.locator('#pagina').boundingBox();
   await p.mouse.move(caja.x + 300, caja.y + 10);
   await f.locator('#ed-mas button[data-cerca]').first().waitFor();
@@ -170,13 +172,64 @@ test('agregar apartado: el texto pegado llena los diseños y se inserta donde se
   assert.deepEqual(errores, []);
 });
 
+test('menú guiado: primera visita, casillas de textos y fotos, y menú de la página', async t => {
+  await construir();
+  const { p, f, errores } = await abrir(t, { primera: true });
+  await p.goto(url + '/panel/');
+  await p.locator('text=Así se cambia tu página').waitFor();
+  if (CAP) await p.screenshot({ path: CAP + '/20-guia.png' });
+  await p.click('text=Empezar');
+  if (CAP) await p.screenshot({ path: CAP + '/21-inicio.png' });
+
+  await menu(p, 'partes');
+  if (CAP) { await p.waitForTimeout(300); await p.screenshot({ path: CAP + '/22-partes.png' }); }
+  await p.click('#partes [data-k=conferencias]');
+  const caja = p.locator('#p-parte .escribir').first();
+  await caja.click(); await p.keyboard.press('Control+End'); await p.keyboard.type(' Hoy.');
+  assert.match(await f.locator('#conferencias h2').textContent(), / Hoy\.$/);
+  assert.equal(await f.locator('#conferencias h2 em').count(), 1, 'conserva las palabras resaltadas');
+  await p.locator('.pieza summary').first().click();
+  if (CAP) await p.screenshot({ path: CAP + '/23-parte.png' });
+  const [s] = await Promise.all([p.waitForEvent('filechooser'), p.locator('.pieza[open] >> text=Cambiar foto').click()]);
+  await s.setFiles(FOTO);
+  await f.locator('.talk img[src^="data:"]').waitFor();
+  assert.equal(await p.locator('.pieza[open]').count(), 1, 'la tarjeta sigue abierta después de cambiar la foto');
+  await p.locator('#p-parte .mas').first().click();
+  assert.equal(await f.locator('#conferencias .talks:not(.two) .talk').count(), 4);
+
+  // clic en la página abre su casilla
+  await f.locator('#preguntas summary').nth(2).click();
+  assert.equal(await p.textContent('#titulo-vista'), 'Preguntas frecuentes');
+  assert.match(await p.textContent('.activa .escribir'), /adaptar la conferencia/);
+
+  await menu(p, 'menu');
+  await p.click('#agregar-enlace');
+  await p.keyboard.type('Galería');
+  await p.locator('.enlace-menu select').nth(4).selectOption('#galeria');
+  assert.deepEqual(await f.locator('.links a').evaluateAll(l => l.slice(-2).map(a => a.textContent + a.getAttribute('href'))), ['Preguntas frecuentes#preguntas', 'Galería#galeria']);
+  await p.locator('.enlace-menu').nth(4).locator('[aria-label="Mover antes"]').click();
+  await p.locator('.enlace-menu').nth(0).locator('text=Quitar').click();
+  await p.locator('.enlace-menu select').nth(0).selectOption('*');
+  await p.locator('.enlace-menu .destino input').first().fill('ejemplo.com/x'); await p.keyboard.press('Tab');
+  assert.deepEqual(await f.locator('.links a').evaluateAll(l => l.map(a => a.textContent)), ['Sobre Carlos', 'Consultoría', 'Galería', 'Preguntas frecuentes']);
+  assert.equal(await f.locator('.links a').first().getAttribute('href'), 'https://ejemplo.com/x');
+  if (CAP) await p.screenshot({ path: CAP + '/24-menu.png' });
+  await guardado(p);
+  const b = await borrador(p);
+  assert.match(b.apartados.nav.html, /href="#galeria">Galería</);
+  assert.match(b.apartados.conferencias.html, / Hoy\./);
+  await p.reload(); await f.locator('.hero h1').waitFor();
+  assert.equal(await p.locator('#d-ayuda').isVisible(), false);
+  assert.deepEqual(errores, []);
+});
+
 test('celular: el panel cabe y se puede editar', async t => {
   await construir();
   const { p, f, errores } = await abrir(t, { viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
   await p.goto(url + '/panel/');
   await f.locator('.hero h1').tap();
   await p.locator('.barra >> text=Negritas').waitFor();
-  await p.tap('#agregar'); await p.locator('[data-d=agenda] .vista').waitFor();
+  await p.tap('#volver'); await p.tap('#volver'); await p.tap('[data-ir=agregar]'); await p.locator('[data-d=agenda] .vista').waitFor();
   assert.ok(await p.evaluate(() => { const d = document.getElementById('d-agregar'); return d.scrollWidth <= d.clientWidth; }));
   if (CAP) await p.screenshot({ path: CAP + '/12-celular.png' });
   await p.tap('#d-agregar [data-cerrar]');

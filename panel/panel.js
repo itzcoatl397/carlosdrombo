@@ -70,7 +70,11 @@ async function iniciar() {
   estado(d.publicadoEn ? `Última publicación: ${fecha(d.publicadoEn)}` : 'Todo guardado');
   await abrirPagina();
   pintarColores(); pintarBarra();
+  let vista; try { vista = localStorage.getItem('panel-guia'); } catch {}
+  if (!vista) $('d-ayuda').showModal();
 }
+$('ayuda').addEventListener('click', () => $('d-ayuda').showModal());
+$('d-ayuda').addEventListener('close', () => { try { localStorage.setItem('panel-guia', '1'); } catch {} });
 
 /* ---------- página editable ---------- */
 const CSS_EDITOR = `*{animation:none!important;scroll-behavior:auto!important}.track{flex-wrap:wrap;width:auto!important;padding:0 16px;gap:16px!important}.track [aria-hidden]{display:none!important}
@@ -95,7 +99,7 @@ async function abrirPagina() {
   d.head.prepend(meta, b); d.head.append(st);
   await new Promise(ok => { f.onload = ok; f.srcdoc = '<!DOCTYPE html>' + d.documentElement.outerHTML; });
   doc = f.contentDocument;
-  escuchar(); pintarLista(); ponerMas();
+  escuchar(); ir('inicio', null, { enfocar: false }); ponerMas();
   new (doc.defaultView.ResizeObserver)(ponerMas).observe(doc.body);
 }
 function pintar() {
@@ -197,7 +201,7 @@ function escuchar() {
     const s = buscar(e);
     if (sel?.texto?.isContentEditable && s?.texto === sel.texto) return;
     aqui?.removeAttribute('data-ed-aqui');
-    elegir(s);
+    elegir(s); seguir(s);
     if (s && !s.texto) e.preventDefault();
   });
   doc.addEventListener('click', e => { e.preventDefault(); const m = mas(e); if (m) { const i = +m.dataset.lugar; soltar(); return abrirAgregar(i); } const s = buscar(e); if (s?.texto && sel?.texto === s.texto && s.enlace !== sel.enlace) { sel.enlace = s.enlace; pintarBarra(); } }, true);
@@ -216,7 +220,7 @@ function escuchar() {
   doc.addEventListener('keyup', e => { if (espacio(e)) e.preventDefault(); });
 }
 function teclas(e) {
-  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.target.closest?.('input')) return;
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || (e.target.ownerDocument === document && e.target.closest?.('input,textarea,[contenteditable]'))) return;
   e.preventDefault(); $(e.shiftKey ? 'rehacer' : 'deshacer').click();
 }
 addEventListener('keydown', teclas);
@@ -239,7 +243,7 @@ function campo(nombre, valor, f) {
 }
 function pintarBarra() {
   const b = $('barra'), s = sel; b.replaceChildren();
-  if (!s) { const p = document.createElement('p'); p.className = 'ayuda'; p.textContent = 'Haz clic en un texto o una foto de tu página para cambiarlo.'; b.append(p); return; }
+  if (!s) { const p = document.createElement('p'); p.className = 'ayuda'; p.textContent = 'Haz clic en un texto o una foto de tu página, o elige una opción del menú.'; b.append(p); return; }
   if (s.fijo || s.video) {
     const p = document.createElement('p'); p.className = 'ayuda';
     p.textContent = s.video ? 'El video no se cambia desde aquí.' : 'Esta parte tiene funciones propias y no se edita desde aquí.';
@@ -256,10 +260,10 @@ function pintarBarra() {
   if (s.pieza) {
     const g = s.pieza.matches('.gal>li');
     b.append(conNombre(boton('subir', () => mover(-1)), 'Mover antes'), conNombre(boton('bajar', () => mover(1)), 'Mover después'),
-      boton(g ? 'Agregar foto' : 'Duplicar', () => duplicar(g)), boton('Eliminar', eliminar, 'peligro'));
+      boton(g ? 'Agregar foto' : 'Duplicar', () => duplicar(g)), boton('Eliminar', () => eliminar(), 'peligro'));
   }
   const k = clave(apartadoDe(principalDe(s)));
-  if (k.startsWith('n-')) {
+  if (contenido.apartados[k] && k.startsWith('n-')) {
     const g = document.createElement('div'); g.className = 'grupo'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Fondo del apartado');
     for (const f of FONDOS) { const x = conNombre(boton('', () => cambiar(() => { contenido.apartados[k].clase = f.clase; })), `Fondo ${f.nombre.toLowerCase()}`); x.setAttribute('aria-pressed', contenido.apartados[k].clase === f.clase); muestra(x, f); g.append(x); }
     b.append(g);
@@ -278,30 +282,29 @@ function formato(cmd) {
 }
 function cambiarEnlace(v, input) {
   const a = sel?.enlace; if (!a) return;
-  if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(v)) v = 'https://' + v;
-  else if (/^[^\s@/:]+@[^\s@]+\.[^\s@]+$/.test(v)) v = 'mailto:' + v;
-  if (!/^(https?:\/\/|mailto:|tel:|#|[\w-]+\.html)/i.test(v)) { input.value = a.getAttribute('href') || ''; return avisar('Escribe una dirección completa, por ejemplo https://ejemplo.com'); }
+  v = direccion(v);
+  if (!v) { input.value = a.getAttribute('href') || ''; return avisar('Escribe una dirección completa, por ejemplo https://ejemplo.com'); }
   antes(); a.setAttribute('href', v); input.value = v; anotar(a);
 }
-function mover(d) {
-  const p = sel.pieza, o = d < 0 ? p.previousElementSibling : p.nextElementSibling;
-  if (!o?.matches(PIEZAS) || o.hasAttribute('aria-hidden')) return;
+function mover(d, p = sel.pieza) {
+  const o = hermana(p, d);
+  if (!o) return;
   terminarTexto(); antes();
   if (d < 0) o.before(p); else o.after(p);
   p.scrollIntoView({ block: 'nearest', inline: 'nearest' }); anotar(p);
 }
 function terminarTexto() { if (sel?.texto) { sel.texto.removeAttribute('contenteditable'); sel.cambio = false; } }
-function duplicar(foto) {
-  const p = sel.pieza; terminarTexto();
+function duplicar(foto, p = sel.pieza) {
+  terminarTexto();
   const c = p.cloneNode(true);
   for (const x of [c, ...c.querySelectorAll('*')]) for (const a of ['data-ed-sel', 'data-ed-aqui', 'contenteditable']) x.removeAttribute(a);
   if (foto) {
     const i = c.querySelector('img'), pie = c.querySelector('figcaption'); i.alt = ''; if (pie) pie.textContent = 'Pie de foto';
     return pedirFoto(i, () => { p.after(c); elegir({ img: i, pieza: c }); c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   }
-  antes(); p.after(c); elegir({ pieza: c }); anotar(c);
+  antes(); p.after(c); abiertas.add(c); elegir({ pieza: c }); anotar(c); c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); seguir({ pieza: c });
 }
-function eliminar() { const p = sel.pieza, a = apartadoDe(p); terminarTexto(); antes(); sel = null; p.remove(); anotar(a); pintarBarra(); avisar('Eliminado. Puedes recuperarlo con Deshacer.'); }
+function eliminar(p = sel.pieza) { const a = apartadoDe(p); terminarTexto(); antes(); sel = null; p.remove(); anotar(a); pintarBarra(); avisar('Eliminado. Puedes recuperarlo con Deshacer.'); }
 
 /* ---------- fotos ---------- */
 let fotoPara;
@@ -333,24 +336,195 @@ async function reducir(f) {
   return { blob, w: c.width, h: c.height };
 }
 
-/* ---------- apartados ---------- */
+/* ---------- menú lateral ---------- */
+const VISTAS = { inicio: '¿Qué quieres cambiar?', partes: 'Textos y fotos', parte: '', menu: 'Menú de arriba', colores: 'Colores', ordenar: 'Ordenar u ocultar', historial: 'Versiones anteriores' };
+let vistaActual = 'inicio', parteActual = null;
+function ir(v, k = null, { enfocar = true, llevar = true } = {}) {
+  vistaActual = v; parteActual = k;
+  for (const x of Object.keys(VISTAS)) $('p-' + x).hidden = x !== v;
+  $('cabeza').hidden = v === 'inicio';
+  $('titulo-vista').textContent = k ? nombreDe(k) : VISTAS[v];
+  pintarLista();
+  if (v === 'historial') pintarVersiones();
+  if (k && llevar) nodo(k)?.scrollIntoView();
+  if (v === 'menu') doc.defaultView.scrollTo(0, 0);
+  $('lateral').scrollTop = 0;
+  if (enfocar) $(v === 'inicio' ? 'saludo' : 'titulo-vista').focus({ preventScroll: true });
+}
+for (const b of document.querySelectorAll('[data-ir]')) b.addEventListener('click', () => { soltar(); if (b.dataset.ir === 'agregar') abrirAgregar(lugarVisible()); else ir(b.dataset.ir); });
+$('volver').addEventListener('click', () => { soltar(); ir(vistaActual === 'parte' ? 'partes' : 'inicio'); });
+
 const nombreDe = k => contenido.apartados[k]?.nombre || NOMBRES[k] || nodo(k)?.querySelector('h2')?.textContent || k;
-function pintarLista() {
-  const filas = ['nav', 'inicio', ...orden, 'footer'].map(k => {
-    const li = document.createElement('li'), oculto = contenido.ocultos.includes(k), nuevo = k.startsWith('n-'), i = orden.indexOf(k), n = nombreDe(k);
+const hacer = (tag, clase, ...hijos) => { const e = document.createElement(tag); if (clase) e.className = clase; e.append(...hijos); return e; };
+function pintarLista() { if (vistaActual === 'partes') pintarPartes(); else if (vistaActual === 'parte') pintarParte(); else if (vistaActual === 'menu') pintarMenu(); else if (vistaActual === 'ordenar') pintarOrden(); }
+
+/* apartados agrupados por tema */
+const GRUPOS = [['Lo primero que se ve', ['inicio', 'stats', 'ribbon']], ['Lo que ofrece Carlos', ['accion', 'conferencias', 'metodo', 'consultoria']],
+  ['Quién es Carlos', ['carlos', 'imparable', 'galeria']], ['Contacto y final', ['preguntas', 'contratar', 'final', 'footer']]];
+function pintarPartes() {
+  const todos = ['inicio', ...orden, 'footer'], conocidos = new Set(GRUPOS.flatMap(g => g[1]));
+  const grupos = [['Agregados por ti', todos.filter(k => k.startsWith('n-'))], ...GRUPOS, ['Otros', todos.filter(k => !conocidos.has(k) && !k.startsWith('n-'))]];
+  $('partes').replaceChildren(...grupos.map(([n, ks]) => [n, ks.filter(k => todos.includes(k))]).filter(g => g[1].length).map(([n, ks]) =>
+    hacer('div', 'bloque', hacer('h3', '', n), ...ks.map(k => {
+      const b = boton('', () => ir('parte', k)), i = nodo(k).querySelector('img:not([hidden])'), m = hacer('span', 'mini');
+      b.className = 'fila'; b.dataset.k = k;
+      if (i) { const x = new Image(); x.src = i.src; x.alt = ''; m.append(x); } else m.textContent = 'Aa';
+      b.append(m, hacer('span', '', hacer('b', '', nombreDe(k)), ...(contenido.ocultos.includes(k) ? [hacer('small', '', 'Oculto')] : [])));
+      return b;
+    }))));
+}
+
+/* un apartado: sus textos y fotos en casillas */
+const abiertas = new WeakSet(), casillas = new Map();
+function etiqueta(e) {
+  const t = [['h1,h2,.big', 'Título'], ['h3', 'Subtítulo'], ['summary', 'Pregunta'], ['details p', 'Respuesta'], ['figcaption', 'Pie de foto'], ['.btn', 'Botón'], ['.kick', 'Línea pequeña'],
+    ['.tags>span,.ph b,.tag', 'Etiqueta'], ['strong', 'Dato'], ['li', 'Punto'], ['a', 'Enlace']].find(([q]) => e.matches(q));
+  return t ? t[1] : 'Texto';
+}
+function contenidoDe(raiz) {
+  const r = [];
+  for (const e of [raiz, ...raiz.querySelectorAll('*')]) {
+    if (e.closest(FIJOS + ',.brand,[aria-hidden=true],[hidden]') || r.some(x => x.contains(e))) continue;
+    if (e.tagName === 'IMG' || esTexto(e)) r.push(e);
+  }
+  return r;
+}
+function piezaMayor(e, raiz) { let p = null; for (let x = e; x && x !== raiz; x = x.parentElement) if (x.matches(PIEZAS)) p = x; return p; }
+function pintarParte() {
+  const el = nodo(parteActual), k = parteActual;
+  if (!el) return ir('partes', null, { enfocar: false });
+  casillas.clear();
+  $('titulo-vista').textContent = nombreDe(k);
+  const salida = [], vistas = new Set();
+  for (const e of contenidoDe(el)) {
+    const p = piezaMayor(e, el);
+    if (!p) { salida.push(casilla(e)); continue; }
+    if (vistas.has(p)) continue;
+    vistas.add(p); salida.push(grupoPieza(p));
+    if (!hermana(p, 1)) salida.push(Object.assign(boton(p.matches('.gal>li') ? 'Agregar otra foto' : 'Agregar otro', () => { sel = null; duplicar(p.matches('.gal>li'), p); }), { className: 'mas' }));
+  }
+  if (el.querySelector(FIJOS)) salida.push(hacer('p', 'ayuda', k === 'galeria' ? 'Las flechas del carrusel no se cambian desde aquí.' : 'El formulario y las partes interactivas no se cambian desde aquí.'));
+  const pie = hacer('div', 'pie');
+  if (esMovible(k)) pie.append(k.startsWith('n-') ? boton('Eliminar este apartado', () => { borrarApartado(k); ir('partes'); }, 'peligro') : boton(contenido.ocultos.includes(k) ? 'Mostrar este apartado' : 'Ocultar este apartado', () => ocultar(k)));
+  if (contenido.apartados[k] && !k.startsWith('n-')) pie.append(boton('Volver a la versión original', () => restaurar(k)));
+  $('p-parte').replaceChildren(...salida, pie);
+}
+const hermana = (p, d) => { const o = d < 0 ? p.previousElementSibling : p.nextElementSibling; return o?.matches(PIEZAS) && !o.hasAttribute('aria-hidden') ? o : null; };
+function grupoPieza(p) {
+  const e = contenidoDe(p), acciones = hacer('div', 'botones');
+  const a = conNombre(boton('subir', () => mover(-1, p)), 'Mover antes'), b = conNombre(boton('bajar', () => mover(1, p)), 'Mover después');
+  a.disabled = !hermana(p, -1); b.disabled = !hermana(p, 1);
+  acciones.append(a, b, boton('Eliminar', () => eliminar(p), 'peligro'));
+  if (e.length === 1 && e[0].tagName !== 'IMG') return hacer('div', 'simple', casilla(e[0]), acciones);
+  const nombre = e.find(x => x.tagName !== 'IMG')?.textContent.trim() || 'Foto', d = hacer('details', 'pieza', hacer('summary', '', nombre), ...e.map(casilla), acciones);
+  d.open = abiertas.has(p); d.addEventListener('toggle', () => d.open ? abiertas.add(p) : abiertas.delete(p));
+  return d;
+}
+function senalar(e) { for (const x of doc.querySelectorAll('[data-ed-aqui]')) x.removeAttribute('data-ed-aqui'); if (e) { e.setAttribute('data-ed-aqui', ''); const r = e.getBoundingClientRect(); if (r.top < 60 || r.bottom > doc.defaultView.innerHeight) e.scrollIntoView({ block: 'center' }); } }
+function casilla(e) {
+  if (e.tagName === 'IMG') {
+    const v = new Image(); v.src = e.src; v.alt = e.alt;
+    const c = hacer('div', 'casilla foto', v, boton('Cambiar foto', () => { soltar(); senalar(e); pedirFoto(e); }));
+    casillas.set(e, c); return c;
+  }
+  const c = hacer('div', 'casilla'), t = hacer('b', 'rotulo', etiqueta(e)), i = hacer('div', 'escribir');
+  i.contentEditable = 'true'; i.setAttribute('role', 'textbox'); i.setAttribute('aria-multiline', 'true'); i.setAttribute('aria-label', etiqueta(e));
+  i.append(...[...e.childNodes].map(n => document.importNode(n, true)));
+  let cambio = false;
+  i.addEventListener('focus', () => { soltar(); cambio = false; senalar(e); });
+  i.addEventListener('blur', () => senalar(null));
+  i.addEventListener('click', x => { if (x.target.closest('a')) x.preventDefault(); });
+  i.addEventListener('keydown', x => { if (x.key === 'Enter') { x.preventDefault(); document.execCommand('insertLineBreak'); } });
+  i.addEventListener('paste', x => { x.preventDefault(); document.execCommand('insertText', false, x.clipboardData.getData('text/plain').replace(/\s*\n\s*/g, ' ')); });
+  i.addEventListener('drop', x => x.preventDefault());
+  i.addEventListener('beforeinput', () => { if (!cambio) { antes(); cambio = true; } });
+  i.addEventListener('input', () => { e.replaceChildren(...[...limpiar(i.cloneNode(true)).childNodes].map(n => doc.importNode(n, true))); anotarApartado(apartadoDe(e)); $('titulo-vista').textContent = nombreDe(parteActual); programar(); });
+  c.append(t, i);
+  if (e.tagName === 'A') c.append(destino(e, `A dónde lleva "${e.textContent.trim()}"`));
+  casillas.set(e, c); return c;
+}
+// Al hacer clic en la página, el panel abre ese apartado y muestra la casilla.
+function seguir(s) {
+  const e = s && principalDe(s), a = e && apartadoDe(e); if (!a || s.fijo || clave(a) === 'wa') return;
+  const k = clave(a);
+  if (k === 'nav') return ir('menu', null, { enfocar: false });
+  if (vistaActual !== 'parte' || parteActual !== k) ir('parte', k, { enfocar: false, llevar: false });
+  const c = casillas.get(e) || casillas.get(e.querySelector('img,h3')); if (!c) return;
+  for (const x of $('p-parte').querySelectorAll('.activa')) x.classList.remove('activa');
+  const d = c.closest('details'); if (d) d.open = true;
+  c.classList.add('activa'); c.scrollIntoView({ block: 'nearest' });
+}
+
+/* a dónde lleva un enlace: se elige de una lista, sin escribir direcciones */
+function destino(a, nombre) {
+  const s = document.createElement('select'), i = document.createElement('input'), caja = hacer('div', 'destino', hacer('span', '', 'Lleva a'), s, i);
+  const actual = a.getAttribute('href') || '', partes = ['inicio', ...orden];
+  for (const k of partes) if (nodo(k)?.id) s.add(new Option(nombreDe(k), '#' + k));
+  s.add(new Option('Otra página o WhatsApp…', '*'));
+  s.setAttribute('aria-label', nombre); i.setAttribute('aria-label', 'Dirección'); i.placeholder = 'https://ejemplo.com';
+  const propio = ![...s.options].some(o => o.value === actual);
+  s.value = propio ? '*' : actual; i.value = propio ? actual : ''; i.hidden = !propio;
+  const poner = v => { antes(); a.setAttribute('href', v); anotarApartado(apartadoDe(a)); programar(); };
+  s.addEventListener('change', () => { i.hidden = s.value !== '*'; if (i.hidden) { poner(s.value); if (vistaActual === 'menu') avisosMenu(); } else i.focus(); });
+  i.addEventListener('change', () => { const v = direccion(i.value.trim()); if (v) { i.value = v; poner(v); } else avisar('Escribe una dirección completa, por ejemplo https://ejemplo.com'); });
+  return caja;
+}
+function direccion(v) {
+  if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(v) && !/^[\w-]+\.html$/i.test(v)) v = 'https://' + v;
+  else if (/^[^\s@/:]+@[^\s@]+\.[^\s@]+$/.test(v)) v = 'mailto:' + v;
+  return /^(https?:\/\/\S+|mailto:\S+|tel:\S+|#\S*|[\w-]+\.html)$/i.test(v) ? v : null;
+}
+
+/* menú de la página */
+const enlacesMenu = () => [...nodo('nav').querySelectorAll('.links>a')];
+function pintarMenu() {
+  const fila = (a, i, l) => {
+    const n = document.createElement('input'); n.value = a.textContent.trim(); n.setAttribute('aria-label', 'Nombre del enlace');
+    let cambio = false;
+    n.addEventListener('focus', () => { cambio = false; });
+    n.addEventListener('input', () => { if (!cambio) { antes(); cambio = true; } a.textContent = n.value; anotarApartado(nodo('nav')); programar(); });
+    const c = hacer('div', 'enlace-menu', hacer('b', 'rotulo', l ? `Enlace ${i + 1}` : 'Botón'), n, destino(a, `A dónde lleva "${n.value}"`));
+    if (l) {
+      const s = conNombre(boton('subir', () => mover(-1, a)), 'Mover antes'), b = conNombre(boton('bajar', () => mover(1, a)), 'Mover después');
+      s.disabled = i === 0; b.disabled = i === l.length - 1;
+      c.append(hacer('div', 'botones', s, b, boton('Quitar', () => eliminar(a), 'peligro')));
+    }
+    return c;
+  };
+  const b = nodo('nav').querySelector('a.btn');
+  $('enlaces').replaceChildren(...enlacesMenu().map(fila), ...(b ? [fila(b, 0, null)] : []));
+  avisosMenu();
+}
+function avisosMenu() {
+  const l = enlacesMenu(), m = [];
+  if (l.length > 6) m.push('Con más de 6 enlaces el menú puede quedar apretado.');
+  for (const a of l) { const k = (a.getAttribute('href') || '').slice(1); if (contenido.ocultos.includes(k)) m.push(`"${a.textContent.trim()}" lleva a un apartado oculto, así que no se mostrará.`); }
+  if (l.some(a => !a.textContent.trim())) m.push('Hay un enlace sin nombre.');
+  $('menu-avisos').replaceChildren(...m.map(t => hacer('p', '', t)));
+}
+$('agregar-enlace').addEventListener('click', () => {
+  soltar(); antes();
+  const usados = new Set(enlacesMenu().map(a => a.getAttribute('href'))), k = orden.find(x => nodo(x).id && !usados.has('#' + x) && !contenido.ocultos.includes(x) && x !== 'contratar') || 'contratar';
+  const a = doc.createElement('a'); a.setAttribute('href', '#' + k); a.textContent = nombreDe(k);
+  nodo('nav').querySelector('.links').append(a); anotar(a);
+  const n = [...$('enlaces').querySelectorAll('.enlace-menu>input')][enlacesMenu().length - 1]; n.focus(); n.select();
+});
+
+/* ordenar u ocultar */
+function pintarOrden() {
+  $('lista').replaceChildren(...['inicio', ...orden, 'footer'].map(k => {
+    const li = document.createElement('li'), oculto = contenido.ocultos.includes(k), i = orden.indexOf(k), n = nombreDe(k);
     li.className = oculto ? 'oculto' : ''; li.dataset.k = k;
-    const ir = boton(n, () => nodo(k)?.scrollIntoView()); ir.className = 'ir';
-    if (oculto) { const s = document.createElement('small'); s.textContent = 'Oculto'; ir.append(s); }
-    li.append(ir);
-    if (contenido.apartados[k] && !nuevo) li.append(conNombre(boton('original', () => restaurar(k)), `Volver a la versión original de ${n}`));
+    const b = boton(n, () => nodo(k)?.scrollIntoView()); b.className = 'ir';
+    if (oculto || !esMovible(k)) b.append(hacer('small', '', oculto ? 'Oculto' : 'Siempre va aquí'));
+    li.append(b);
     if (esMovible(k)) {
-      const s = conNombre(boton('subir', () => moverApartado(k, -1)), `Subir ${n}`), b = conNombre(boton('bajar', () => moverApartado(k, 1)), `Bajar ${n}`);
-      s.disabled = i === 0; b.disabled = i === orden.length - 1;
-      li.append(s, b, nuevo ? conNombre(boton('borrar', () => borrarApartado(k)), `Eliminar ${n}`) : conNombre(boton(oculto ? 'nover' : 'ver', () => ocultar(k)), `${oculto ? 'Mostrar' : 'Ocultar'} ${n}`));
+      const s = conNombre(boton('subir', () => moverApartado(k, -1)), `Subir ${n}`), x = conNombre(boton('bajar', () => moverApartado(k, 1)), `Bajar ${n}`);
+      s.disabled = i === 0; x.disabled = i === orden.length - 1;
+      li.append(s, x, conNombre(boton(oculto ? 'Mostrar' : 'Ocultar', () => ocultar(k)), `${oculto ? 'Mostrar' : 'Ocultar'} ${n}`));
     }
     return li;
-  });
-  $('lista').replaceChildren(...filas);
+  }));
 }
 function cambiar(f) { soltar(); antes(); f(); pintar(); programar(); }
 function moverApartado(k, d) {
@@ -380,7 +554,6 @@ function lugarVisible() {
   const mitad = doc.defaultView.innerHeight / 2, i = orden.findIndex(k => { const r = nodo(k).getBoundingClientRect(); return r.top <= mitad && r.bottom > mitad; });
   return i >= 0 ? i + 1 : nodo('footer').getBoundingClientRect().top <= mitad ? orden.length : 0;
 }
-$('agregar').addEventListener('click', () => { soltar(); abrirAgregar(lugarVisible()); });
 const datosNuevos = () => ({ ...leerTexto($('texto-nuevo').value), fotos: nuevoAp.fotos.map(f => f.url) });
 
 function pintarDisenos() {
@@ -451,6 +624,7 @@ async function ponerDiseno(x) {
     const el = nodo(k), t = el.querySelector('h2,.big');
     el.scrollIntoView();
     if (!d.titulo) { elegir({ texto: t, enlace: null, pieza: null }); $('pagina').contentWindow.focus(); t.focus({ preventScroll: true }); doc.getSelection().selectAllChildren(t); }
+    ir('parte', k, { enfocar: false, llevar: false });
     avisar(d.titulo ? 'Apartado agregado.' : 'Apartado agregado. Escribe el título.');
   } catch (e) { $('error-nuevo').textContent = e.message; }
   finally { elegido = false; b.classList.remove('ocupado'); }
@@ -518,11 +692,6 @@ async function pintarVersiones() {
 }
 
 /* ---------- interfaz ---------- */
-const pestanas = [...document.querySelectorAll('[role=tab]')];
-pestanas.forEach((t, i) => {
-  t.addEventListener('click', () => { for (const o of pestanas) { const si = o === t; o.setAttribute('aria-selected', si); $(o.getAttribute('aria-controls')).hidden = !si; } if (t.id === 't-historial') pintarVersiones(); });
-  t.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = pestanas[(i + d + pestanas.length) % pestanas.length]; n.focus(); n.click(); } });
-});
 const vista = cel => { $('marco').classList.toggle('celular', cel); $('v-cel').setAttribute('aria-pressed', cel); $('v-compu').setAttribute('aria-pressed', !cel); };
 $('v-cel').addEventListener('click', () => vista(true)); $('v-compu').addEventListener('click', () => vista(false));
 let tToast; function avisar(t, ms = 4500) { $('toast').textContent = t; clearTimeout(tToast); tToast = setTimeout(() => $('toast').textContent = '', ms); }
