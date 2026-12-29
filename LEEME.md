@@ -13,7 +13,7 @@
 2. Autorizar el correo de quien edita: `insert into public.editores values ('correo@ejemplo.com');` (en minúsculas).
 3. En Authentication > URL Configuration, agregar la dirección del panel (`https://dominio/panel/`).
 4. Dejar activa la confirmación de correo. El correo incluido en Supabase solo envía a miembros del equipo; para que lleguen los mensajes de confirmación y de contraseña hay que configurar un SMTP propio.
-5. En el hosting, definir `SUPABASE_URL` y `SUPABASE_CLAVE` (la clave publicable, nunca la secreta).
+5. `SUPABASE_URL` y `SUPABASE_CLAVE` ya están en `netlify.toml` (la clave publicable, nunca la secreta). En otro hosting hay que definirlas.
 6. Crear en el hosting un enlace de publicación (en Netlify, "build hook") y guardarlo: `update public.ajustes set gancho_publicacion = 'https://...';`
 
 El panel abre en un menú guiado (`panel/panel.js`); los diseños para agregar apartados están en `panel/disenos.js`.

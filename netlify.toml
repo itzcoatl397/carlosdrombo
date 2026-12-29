@@ -4,6 +4,9 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Datos públicos del proyecto carlosdrombo. Aquí nunca va la clave secreta.
+  SUPABASE_URL = "https://guryelwntuhrkppzyegg.supabase.co"
+  SUPABASE_CLAVE = "sb_publishable_-JUtqOD64JweKWDfKF7TwQ_sNYdouxg"
 
 [[headers]]
   for = "/panel/*"
