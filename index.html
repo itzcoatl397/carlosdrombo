@@ -339,6 +339,9 @@ nav .btn{min-height:44px;padding:0 20px;font-size:15px}
 .gal-nav{display:flex;gap:10px}
 .gal-nav button{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--dark);background:#fff;color:var(--dark);font:500 22px/1 var(--sans);cursor:pointer;transition:background .15s,color .15s}
 .gal-nav button:hover:not(:disabled){background:var(--dark);color:#fff}
+.gal-nav svg{display:block;margin:auto}
+#gal-auto .i-play,#gal-auto.parado .i-pausa{display:none}
+#gal-auto.parado .i-play{display:inline}
 .gal-nav button:disabled{opacity:.3;cursor:default}
 /* faq */
 .faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(32px,5vw,80px)}
@@ -558,7 +561,7 @@ footer a:hover{color:#fff}
  <div class="wrap">
   <div class="head">
    <h2>Carlos en el <em>escenario.</em></h2>
-   <div class="gal-nav"><button type="button" id="gal-prev" aria-label="Foto anterior">←</button><button type="button" id="gal-next" aria-label="Foto siguiente">→</button></div>
+   <div class="gal-nav"><button type="button" id="gal-auto" aria-label="Pausar el carrusel"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="i-pausa" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="i-play" d="M7 4l13 8-13 8z"/></svg></button><button type="button" id="gal-prev" aria-label="Foto anterior">←</button><button type="button" id="gal-next" aria-label="Foto siguiente">→</button></div>
   </div>
   <ul class="gal" id="gal" tabindex="0" aria-label="Galería de fotos de Carlos Drombo en conferencias">
    <li><figure><img src="img/galeria/evento-corporativo.jpg" width="1500" height="1000" alt="Carlos Drombo en el escenario junto a una pantalla con datos, frente al público de un evento corporativo" loading="lazy"><figcaption>Conferencia en evento corporativo</figcaption></figure></li>
@@ -662,6 +665,19 @@ const flechas=()=>{prev.disabled=gal.scrollLeft<4;next.disabled=gal.scrollLeft>g
 prev.addEventListener('click',()=>mover(-1));next.addEventListener('click',()=>mover(1));
 gal.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();mover(d)}});
 gal.addEventListener('scroll',flechas,{passive:true});addEventListener('resize',flechas);flechas();
+
+// Avance automático: se detiene con el cursor encima, al tocar, con el teclado o fuera de pantalla
+const secc=$('galeria'),auto=$('gal-auto');
+let activo=!matchMedia('(prefers-reduced-motion:reduce)').matches,encima=false,visible=false,espera=0;
+const boton=()=>{auto.classList.toggle('parado',!activo);auto.setAttribute('aria-label',activo?'Pausar el carrusel':'Reanudar el carrusel')};
+auto.addEventListener('click',()=>{activo=!activo;espera=0;boton()});boton();
+secc.addEventListener('pointerover',e=>{if(e.pointerType==='mouse')encima=!!e.target.closest('.gal,.gal-nav')});
+secc.addEventListener('pointerleave',()=>encima=false);
+for(const t of ['pointerdown','touchmove','wheel','keydown'])gal.addEventListener(t,()=>espera=Date.now()+6000,{passive:true});
+for(const b of [prev,next])b.addEventListener('click',()=>espera=Date.now()+6000);
+new IntersectionObserver(e=>visible=e.at(-1).isIntersecting,{threshold:.4}).observe(gal);
+setInterval(()=>{if(!activo||encima||!visible||document.hidden||Date.now()<espera||gal.matches(':focus-visible'))return;
+ if(next.disabled)gal.scrollTo({left:0,behavior:'smooth'});else mover(1)},3500);
 
 const f=$('f');
 f.addEventListener('submit',async e=>{e.preventDefault();
